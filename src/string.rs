@@ -8,11 +8,11 @@ use core::str;
 use ::alloc::alloc::{Allocator, Global};
 
 #[derive(Debug, Clone)]
-pub struct String<A: Allocator + Clone + Default = Global> {
+pub struct String<A: Allocator = Global> {
     vec: Vec<u8, A>,
 }
 
-impl<A: Allocator + Clone + Default> String<A> {
+impl<A: Allocator> String<A> {
     /// Creates a new empty `String` with the specified allocator.
     ///
     /// See [`std::string::String::new`] for more details.
@@ -219,94 +219,100 @@ impl<A: Allocator + Clone + Default> String<A> {
     /// Converts the string into a new string with the specified allocator type.
     ///
     /// This method allows converting between different allocator types while preserving the string's contents.
-    pub fn to_string_in<B: Allocator + Clone + Default>(&self) -> String<B> {
-        String::from_str_in(self, B::default())
+    pub fn to_string_in<B: Allocator>(&self, alloc: B) -> String<B> {
+        String::from_str_in(self, alloc)
     }
 }
 
-impl<A: Allocator + Clone + Default> Deref for String<A> {
+impl<A: Allocator> Deref for String<A> {
     type Target = str;
     fn deref(&self) -> &Self::Target {
         unsafe { str::from_utf8_unchecked(&self.vec) }
     }
 }
 
-impl<A: Allocator + Clone + Default> fmt::Display for String<A> {
+impl<A: Allocator> fmt::Display for String<A> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.deref())
     }
 }
 
-impl<A: Allocator + Clone + Default> PartialEq<str> for String<A> {
+impl<A: Allocator> PartialEq<str> for String<A> {
     fn eq(&self, other: &str) -> bool {
         self.deref() == other
     }
 }
 
-impl<A: Allocator + Clone + Default> PartialEq for String<A> {
+impl<A: Allocator> PartialEq for String<A> {
     fn eq(&self, other: &Self) -> bool {
         self.deref() == other.deref()
     }
 }
 
-impl<A: Allocator + Clone + Default> Eq for String<A> {}
+impl<A: Allocator> Eq for String<A> {}
 
-impl<A: Allocator + Clone + Default> PartialOrd for String<A> {
+impl<A: Allocator> PartialOrd for String<A> {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         self.deref().partial_cmp(other.deref())
     }
 }
 
-impl<A: Allocator + Clone + Default> Ord for String<A> {
+impl<A: Allocator> Ord for String<A> {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
         self.deref().cmp(other.deref())
     }
 }
 
-impl<A: Allocator + Clone + Default> Hash for String<A> {
+impl<A: Allocator> Hash for String<A> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.deref().hash(state);
     }
 }
 
-impl<A: Allocator + Clone + Default> AsRef<str> for String<A> {
+impl<A: Allocator> AsRef<str> for String<A> {
     fn as_ref(&self) -> &str {
         self.deref()
     }
 }
 
-impl<A: Allocator + Clone + Default> AsRef<[u8]> for String<A> {
+impl<A: Allocator> AsRef<[u8]> for String<A> {
     fn as_ref(&self) -> &[u8] {
         self.vec.as_ref()
     }
 }
 
-impl<A: Allocator + Clone + Default> Borrow<str> for String<A> {
+impl<A: Allocator> Borrow<str> for String<A> {
     fn borrow(&self) -> &str {
         self.deref()
     }
 }
 
-impl<A: Allocator + Clone + Default> From<&str> for String<A> {
+impl<A: Allocator + Default> From<&str> for String<A> {
     fn from(s: &str) -> Self {
         Self::from_str_in(s, A::default())
     }
 }
 
-impl<A: Allocator + Clone + Default> From<Vec<u8, A>> for String<A> {
+impl<A: Allocator> From<Vec<u8, A>> for String<A> {
     fn from(vec: Vec<u8, A>) -> Self {
         Self { vec }
     }
 }
 
-impl<A: Allocator + Clone + Default> Into<Vec<u8, A>> for String<A> {
+impl<A: Allocator> Into<Vec<u8, A>> for String<A> {
     fn into(self) -> Vec<u8, A> {
         self.vec
     }
 }
 
+impl<A: Allocator + Default> Default for String<A> {
+    fn default() -> Self {
+        Self::new_in(A::default())
+    }
+}
+
 // Add format! macro support
-impl<A: Allocator + Clone + Default> fmt::Write for String<A> {
+impl<A: Allocator> fmt::Write for String<A> {
     fn write_str(&mut self, s: &str) -> fmt::Result {
         self.push_str(s);
         Ok(())
@@ -349,14 +355,14 @@ macro_rules! format_in {
 
 // Add conversions to/from std::string::String
 #[cfg(feature = "std")]
-impl<A: Allocator + Clone + Default> From<std::string::String> for String<A> {
+impl<A: Allocator + Default> From<std::string::String> for String<A> {
     fn from(s: std::string::String) -> Self {
         Self::from_str_in(&s, A::default())
     }
 }
 
 #[cfg(feature = "std")]
-impl<A: Allocator + Clone + Default> From<String<A>> for std::string::String {
+impl<A: Allocator> From<String<A>> for std::string::String {
     fn from(s: String<A>) -> Self {
         Self::from(&*s)
     }
@@ -364,7 +370,7 @@ impl<A: Allocator + Clone + Default> From<String<A>> for std::string::String {
 
 // Add serde support
 #[cfg(feature = "serde")]
-impl<A: Allocator + Clone + Default> serde::Serialize for String<A> {
+impl<A: Allocator> serde::Serialize for String<A> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -374,7 +380,7 @@ impl<A: Allocator + Clone + Default> serde::Serialize for String<A> {
 }
 
 #[cfg(feature = "serde")]
-impl<'de, A: Allocator + Clone + Default> serde::Deserialize<'de> for String<A> {
+impl<'de, A: Allocator + Default> serde::Deserialize<'de> for String<A> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -384,7 +390,7 @@ impl<'de, A: Allocator + Clone + Default> serde::Deserialize<'de> for String<A> 
     }
 }
 
-impl<A: Allocator + Clone + Default> core::ops::Add<&str> for String<A> {
+impl<A: Allocator> core::ops::Add<&str> for String<A> {
     type Output = Self;
 
     fn add(mut self, other: &str) -> Self {
